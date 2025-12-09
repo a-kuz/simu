@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collaborative Drawing Simulation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            gap: 20px;
+        }
+
+        .main-container {
+            flex: 1;
+            display: flex;
+            gap: 20px;
+            max-width: 100%;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 30px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .logs-container {
+            background: #1e1e1e;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 20px;
+            width: 400px;
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 40px);
+            position: sticky;
+            top: 20px;
+        }
+
+        .logs-header {
+            color: #fff;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logs-clear {
+            background: #333;
+            color: #fff;
+            border: none;
+            padding: 5px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.2s;
+        }
+
+        .logs-clear:hover {
+            background: #555;
+        }
+
+        .logs-content {
+            flex: 1;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.5;
+            color: #d4d4d4;
+            background: #252526;
+            padding: 15px;
+            border-radius: 8px;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+        }
+
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .log-timestamp {
+            color: #858585;
+            font-size: 11px;
+            margin-right: 8px;
+        }
+
+        .log-level {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-right: 8px;
+            text-transform: uppercase;
+        }
+
+        .log-level.log {
+            background: #007acc;
+            color: #fff;
+        }
+
+        .log-level.error {
+            background: #f48771;
+            color: #fff;
+        }
+
+        .log-level.warn {
+            background: #cca700;
+            color: #fff;
+        }
+
+        .log-level.info {
+            background: #75beff;
+            color: #fff;
+        }
+
+        .log-message {
+            color: #d4d4d4;
+        }
+
+        .log-message.error {
+            color: #f48771;
+        }
+
+        .log-message.warn {
+            color: #dcdcaa;
+        }
+
+        .logs-content::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .logs-content::-webkit-scrollbar-track {
+            background: #1e1e1e;
+            border-radius: 4px;
+        }
+
+        .logs-content::-webkit-scrollbar-thumb {
+            background: #424242;
+            border-radius: 4px;
+        }
+
+        .logs-content::-webkit-scrollbar-thumb:hover {
+            background: #4e4e4e;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .input-group {
+            flex: 1;
+            min-width: 300px;
+        }
+
+        .model-group {
+            min-width: 300px;
+        }
+
+        .model-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .model-chip {
+            background: #f8f9fa;
+            border: 2px solid #e0e0e0;
+            border-radius: 20px;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            user-select: none;
+            white-space: nowrap;
+        }
+
+        .model-chip:hover {
+            background: #e9ecef;
+            border-color: #667eea;
+            transform: translateY(-1px);
+        }
+
+        .model-chip.selected {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .model-chip.selected:hover {
+            background: linear-gradient(45deg, #5a6fd8, #6a4190);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        button {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .grid-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(100, 8px);
+            grid-template-rows: repeat(50, 8px);
+            gap: 1px;
+            background: #f0f0f0;
+            padding: 10px;
+            border-radius: 10px;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .cell {
+            width: 8px;
+            height: 8px;
+            background: white;
+            transition: all 0.2s ease;
+        }
+
+        .cell.filled {
+            background: #000000;
+        }
+
+
+        .section-overlay {
+            position: absolute;
+            pointer-events: none;
+            border: 2px solid rgba(102, 126, 234, 0.5);
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 3px;
+        }
+
+        .section-overlay.processing {
+            border-color: #ff6b6b;
+            background: rgba(255, 107, 107, 0.2);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        .status {
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+
+        .status.processing {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .status.completed {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.idle {
+            background: #e2e3e5;
+            color: #383d41;
+            border: 1px solid #d6d8db;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+        }
+
+        .section-info {
+            margin-top: 20px;
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .time-display {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 18px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .history-section {
+            margin-top: 30px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+        }
+
+        .history-title {
+            font-size: 1.5em;
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            transition: transform 0.2s ease;
+        }
+
+        .history-item:hover {
+            transform: translateY(-2px);
+        }
+
+        .history-preview {
+            width: 80px;
+            height: 40px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: white;
+            flex-shrink: 0;
+        }
+
+        .history-details {
+            flex: 1;
+        }
+
+        .history-task {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .history-meta {
+            font-size: 12px;
+            color: #666;
+            display: flex;
+            gap: 15px;
+        }
+
+        .history-model {
+            background: #667eea;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+        }
+
+        .history-timing {
+            background: #28a745;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .empty-history {
+            text-align: center;
+            color: #999;
+            font-style: italic;
+            padding: 40px;
+        }
+
+        .coordinator-plan {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e7f3ff;
+            border-left: 4px solid #667eea;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .coordinator-plan.visible {
+            display: block;
+        }
+
+        .coordinator-plan h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .coordinator-plan-content {
+            color: #333;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .coordinator-plan-section {
+            margin-top: 10px;
+            padding: 8px;
+            background: white;
+            border-radius: 5px;
+            font-size: 13px;
+        }
+
+        .coordinator-plan-section strong {
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+    <div class="container">
+        <h1>🎨 Collaborative AI Drawing</h1>
+        
+        <div class="time-display" id="timeDisplay"></div>
+        
+        <div class="controls">
+            <div class="input-group">
+                <input type="text" id="taskInput" placeholder="Describe what you want to draw (e.g., circle, line, square, house, tree...)" />
+            </div>
+            <div class="model-group">
+                <div class="model-chips" id="modelChips">
+                    <div class="model-chip selected" data-model="gpt-5">GPT-5</div>
+                    <div class="model-chip" data-model="gpt-5.1">GPT-5.1</div>
+                    <div class="model-chip" data-model="gpt-5-mini">GPT-5 Mini</div>
+                    <div class="model-chip" data-model="gpt-5-nano">GPT-5 Nano</div>
+                    <div class="model-chip" data-model="gpt-4o">GPT-4o</div>
+                    <div class="model-chip" data-model="gpt-4o-mini">GPT-4o Mini</div>
+                    <div class="model-chip" data-model="gpt-4.1">GPT-4.1</div>
+                 
+                </div>
+            </div>
+            <div class="model-group">
+                <div style="font-size: 12px; color: #666; margin-bottom: 5px; font-weight: 500;">Effort:</div>
+                <div class="model-chips" id="effortChips">
+                    <div class="model-chip" data-effort="low">Low</div>
+                    <div class="model-chip" data-effort="medium">Medium</div>
+                    <div class="model-chip selected" data-effort="high">High</div>
+                    <div class="model-chip" data-effort="">Auto</div>
+                </div>
+            </div>
+            <div class="model-group" style="display: flex; align-items: center; gap: 10px;">
+                <input type="checkbox" id="coordinatorEnabled" style="width: 20px; height: 20px; cursor: pointer;">
+                <label for="coordinatorEnabled" style="font-size: 14px; color: #333; cursor: pointer; user-select: none;">Use Coordinator</label>
+            </div>
+            <button id="startButton" onclick="startTask()">Start Drawing</button>
+        </div>
+
+        <div class="grid-container">
+            <div style="position: relative;">
+                <div class="grid" id="grid"></div>
+                <div id="sectionOverlays"></div>
+            </div>
+        </div>
+
+        <div class="status idle" id="status">
+            Ready to work. Enter a task and click "Start Drawing"
+        </div>
+
+        <div class="coordinator-plan" id="coordinatorPlan">
+            <h3>📋 Coordinator's Plan</h3>
+            <div class="coordinator-plan-content" id="coordinatorPlanContent"></div>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background: white; border: 1px solid #ccc;"></div>
+                <span>Empty cell</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #333;"></div>
+                <span>Filled cell</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: rgba(255, 107, 107, 0.3); border: 2px solid #ff6b6b;"></div>
+                <span>Section in processing</span>
+            </div>
+        </div>
+
+        <div class="section-info">
+            The field is divided into 8 sections (4×2), each 25×25 cells in size.<br>
+            Each section is controlled by a separate AI that creates its part of the overall image.
+        </div>
+
+        <div class="history-section">
+            <div class="history-title">📚 Generation History</div>
+            <div class="history-list" id="historyList">
+                <div class="empty-history">History is empty. Create your first image!</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="logs-container">
+        <div class="logs-header">
+            <span>📋 Server Logs</span>
+            <button class="logs-clear" onclick="clearLogs()">Clear</button>
+        </div>
+        <div class="logs-content" id="logsContent"></div>
+    </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const grid = document.getElementById('grid');
+        const status = document.getElementById('status');
+        const taskInput = document.getElementById('taskInput');
+        const startButton = document.getElementById('startButton');
+        const sectionOverlays = document.getElementById('sectionOverlays');
+        const modelChips = document.getElementById('modelChips');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const historyList = document.getElementById('historyList');
+        const logsContent = document.getElementById('logsContent');
+
+        let currentGrid = [];
+        let isProcessing = false;
+        let generationHistory = [];
+        let selectedModel = 'gpt-5';
+        let selectedEffort = 'high';
+        let coordinatorEnabled = false;
+
+        function initializeModelChips() {
+            const chips = modelChips.querySelectorAll('.model-chip');
+            chips.forEach(chip => {
+                chip.addEventListener('click', () => {
+                    chips.forEach(c => c.classList.remove('selected'));
+                    chip.classList.add('selected');
+                    selectedModel = chip.dataset.model;
+                });
+            });
+        }
+
+        function initializeEffortChips() {
+            const effortChips = document.getElementById('effortChips');
+            const chips = effortChips.querySelectorAll('.model-chip');
+            chips.forEach(chip => {
+                chip.addEventListener('click', () => {
+                    chips.forEach(c => c.classList.remove('selected'));
+                    chip.classList.add('selected');
+                    selectedEffort = chip.dataset.effort || null;
+                });
+            });
+        }
+
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleString('en-US', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            timeDisplay.textContent = `🕐 ${timeString}`;
+        }
+
+        function formatTime(milliseconds) {
+            if (!milliseconds) return 'N/A';
+            
+            if (milliseconds < 1000) {
+                return `${milliseconds}ms`;
+            } else if (milliseconds < 60000) {
+                return `${(milliseconds / 1000).toFixed(1)}s`;
+            } else {
+                const minutes = Math.floor(milliseconds / 60000);
+                const seconds = Math.floor((milliseconds % 60000) / 1000);
+                return `${minutes}m ${seconds}s`;
+            }
+        }
+
+        function generatePreview(gridData) {
+            try {
+                if (!gridData || !Array.isArray(gridData)) {
+                    return null;
+                }
+                
+                const canvas = document.createElement('canvas');
+                canvas.width = 80;
+                canvas.height = 40;
+                const ctx = canvas.getContext('2d');
+                
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, 80, 40);
+                
+                const scaleX = 80 / 100;
+                const scaleY = 40 / 50;
+                
+                for (let y = 0; y < 50; y++) {
+                    for (let x = 0; x < 100; x++) {
+                        const value = gridData[y] && gridData[y][x];
+                        if (value) {
+                            ctx.fillStyle = value;
+                            ctx.fillRect(Math.floor(x * scaleX), Math.floor(y * scaleY), Math.ceil(scaleX), Math.ceil(scaleY));
+                        }
+                    }
+                }
+                
+                return canvas.toDataURL();
+            } catch (error) {
+                console.error('Error generating preview:', error);
+                return null;
+            }
+        }
+
+        function addToHistory(task, model, gridData, timing, effort = null, coordinatorPlan = null) {
+            const timestamp = new Date();
+            const historyItem = {
+                id: Date.now(),
+                task,
+                model,
+                effort,
+                coordinatorPlan,
+                timestamp,
+                timing,
+                preview: generatePreview(gridData) || null,
+                grid: JSON.parse(JSON.stringify(gridData))
+            };
+            
+            generationHistory.unshift(historyItem);
+            if (generationHistory.length > 20) {
+                generationHistory = generationHistory.slice(0, 20);
+            }
+            
+            updateHistoryDisplay();
+            localStorage.setItem('generationHistory', JSON.stringify(generationHistory));
+        }
+
+        function updateHistoryDisplay() {
+            if (generationHistory.length === 0) {
+                historyList.innerHTML = '<div class="empty-history">History is empty. Create your first image!</div>';
+                return;
+            }
+            
+            historyList.innerHTML = generationHistory.map(item => `
+                <div class="history-item" onclick="loadHistoryItem(${item.id})">
+                    ${item.preview ? 
+                        `<img src="${item.preview}" class="history-preview" alt="Preview">` : 
+                        `<div class="history-preview" style="background: #f0f0f0; display: flex; align-items: center; justify-content: center; color: #999; font-size: 12px;">No preview</div>`
+                    }
+                    <div class="history-details">
+                        <div class="history-task">${item.task}</div>
+                        <div class="history-meta">
+                            <span class="history-model">${item.model}</span>
+                            ${item.effort ? `<span class="history-model" style="background: #28a745;">Effort: ${item.effort}</span>` : ''}
+                            <span>${item.timestamp.toLocaleString('en-US', {
+                                month: '2-digit',
+                                day: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            })}</span>
+                            ${item.timing ? `<span class="history-timing">⏱️ ${formatTime(item.timing.totalTime)}</span>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function loadHistoryItem(itemId) {
+            const item = generationHistory.find(h => h.id === itemId);
+            if (item) {
+                updateGrid(item.grid);
+                let statusMessage = `Loaded result: "${item.task}" (${item.model})`;
+                if (item.timing) {
+                    statusMessage += ` - Execution time: ${formatTime(item.timing.totalTime)}`;
+                }
+                updateStatus(statusMessage, 'idle');
+                
+                if (item.timing) {
+                    showTimingDetails(item.timing);
+                }
+            }
+        }
+
+        function showTimingDetails(timing) {
+            const details = `
+Execution time details:
+• Total time: ${formatTime(timing.totalTime)}
+• Average section time: ${formatTime(timing.averageSectionTime)}
+• Fastest section: ${formatTime(timing.minSectionTime)}
+• Slowest section: ${formatTime(timing.maxSectionTime)}
+            `.trim();
+            
+            console.log(details);
+            
+            setTimeout(() => {
+                alert(details);
+            }, 100);
+        }
+
+        function loadHistoryFromStorage() {
+            const stored = localStorage.getItem('generationHistory');
+            if (stored) {
+                try {
+                    generationHistory = JSON.parse(stored).map(item => ({
+                        ...item,
+                        timestamp: new Date(item.timestamp),
+                        preview: item.preview || (item.grid ? generatePreview(item.grid) : null) || null
+                    }));
+                    updateHistoryDisplay();
+                } catch (e) {
+                    console.error('Error loading history:', e);
+                }
+            }
+        }
+
+        function initializeGrid() {
+            grid.innerHTML = '';
+            for (let i = 0; i < 50 * 100; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                grid.appendChild(cell);
+            }
+            createSectionOverlays();
+        }
+
+        function createSectionOverlays() {
+            sectionOverlays.innerHTML = '';
+            for (let row = 0; row < 2; row++) {
+                for (let col = 0; col < 4; col++) {
+                    const overlay = document.createElement('div');
+                    overlay.className = 'section-overlay';
+                    overlay.id = `section-${row * 4 + col}`;
+                    overlay.style.left = `${10 + col * 25 * 9}px`;
+                    overlay.style.top = `${10 + row * 25 * 9}px`;
+                    overlay.style.width = `${25 * 9 - 1}px`;
+                    overlay.style.height = `${25 * 9 - 1}px`;
+                    sectionOverlays.appendChild(overlay);
+                }
+            }
+        }
+
+        function updateGrid(gridData) {
+            currentGrid = gridData;
+            const cells = grid.children;
+            
+            for (let y = 0; y < 50; y++) {
+                for (let x = 0; x < 100; x++) {
+                    const index = y * 100 + x;
+                    const cell = cells[index];
+                    const value = gridData[y] && gridData[y][x];
+                    if (value) {
+                        cell.classList.add('filled');
+                        cell.style.setProperty('background-color', value, 'important');
+                    } else {
+                        cell.classList.remove('filled');
+                        cell.style.removeProperty('background-color');
+                    }
+                }
+            }
+        }
+
+        function updateStatus(message, type = 'idle') {
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+
+        async function startTask() {
+            const task = taskInput.value.trim();
+            const model = selectedModel;
+            const effort = selectedEffort === '' ? null : selectedEffort;
+            coordinatorEnabled = document.getElementById('coordinatorEnabled').checked;
+            
+            if (!task) {
+                alert('Please enter a task');
+                return;
+            }
+
+            if (isProcessing) {
+                return;
+            }
+
+            isProcessing = true;
+            startButton.disabled = true;
+            const statusMsg = coordinatorEnabled 
+                ? `Coordinator is creating a plan...` 
+                : `Sending task to AI agents (${model}${effort ? `, effort: ${effort}` : ''})...`;
+            updateStatus(statusMsg, 'processing');
+
+            try {
+                const response = await fetch('/api/task', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ task, model, effort, useCoordinator: coordinatorEnabled })
+                });
+
+                if (response.ok) {
+                    updateStatus('Task completed successfully!', 'completed');
+                } else {
+                    updateStatus('Error executing task', 'idle');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                updateStatus('Server connection error', 'idle');
+            } finally {
+                isProcessing = false;
+                startButton.disabled = false;
+            }
+        }
+
+        taskInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                startTask();
+            }
+        });
+
+        socket.on('gridUpdate', (data) => {
+            updateGrid(data.grid);
+        });
+
+        socket.on('taskStarted', (data) => {
+            const statusMsg = data.coordinatorPlan 
+                ? `Coordinator plan ready. Executing task: "${data.task}"` 
+                : `Executing task: "${data.task}"`;
+            updateStatus(statusMsg, 'processing');
+            updateGrid(data.grid);
+            
+            if (data.coordinatorPlan) {
+                displayCoordinatorPlan(data.coordinatorPlan);
+            } else {
+                hideCoordinatorPlan();
+            }
+        });
+
+        socket.on('coordinatorPlanning', (data) => {
+            updateStatus(`Coordinator is developing a plan: ${data.message}...`, 'processing');
+            hideCoordinatorPlan();
+        });
+
+        function displayCoordinatorPlan(plan) {
+            const planDiv = document.getElementById('coordinatorPlan');
+            const contentDiv = document.getElementById('coordinatorPlanContent');
+            
+            if (!plan || !planDiv || !contentDiv) return;
+            
+            let html = `<div><strong>Overall:</strong> ${plan.overallDescription || 'N/A'}</div>`;
+            
+            if (plan.palette && Array.isArray(plan.palette) && plan.palette.length > 0) {
+                html += `<div style="margin-top: 10px;"><strong>Recommended Palette:</strong> `;
+                plan.palette.forEach(color => {
+                    html += `<span style="display: inline-block; width: 20px; height: 20px; background: ${color}; border: 1px solid #ccc; border-radius: 3px; margin-left: 5px; vertical-align: middle;" title="${color}"></span>`;
+                });
+                html += ` <span style="color: #666; font-size: 12px;">(preferred, but artists can use any colors)</span></div>`;
+            }
+            
+            html += `<div style="margin-top: 10px;"><strong>Color Scheme:</strong> ${plan.colorScheme || 'N/A'}</div>`;
+            html += `<div style="margin-top: 10px;"><strong>Style:</strong> ${plan.styleGuidelines || 'N/A'}</div>`;
+            
+            if (plan.sectionGuidelines && plan.sectionGuidelines.length > 0) {
+                html += `<div style="margin-top: 15px;"><strong>Section Guidelines:</strong></div>`;
+                plan.sectionGuidelines.forEach(guideline => {
+                    html += `<div class="coordinator-plan-section">`;
+                    html += `<strong>Section ${guideline.sectionId}:</strong> ${guideline.description || 'N/A'}`;
+                    if (guideline.keyElements) {
+                        html += `<br><span style="color: #666;">Key elements: ${guideline.keyElements}</span>`;
+                    }
+                    if (guideline.alignmentNotes) {
+                        html += `<br><span style="color: #666;">Alignment: ${guideline.alignmentNotes}</span>`;
+                    }
+                    html += `</div>`;
+                });
+            }
+            
+            contentDiv.innerHTML = html;
+            planDiv.classList.add('visible');
+        }
+
+        function hideCoordinatorPlan() {
+            const planDiv = document.getElementById('coordinatorPlan');
+            if (planDiv) {
+                planDiv.classList.remove('visible');
+            }
+        }
+
+        socket.on('sectionUpdate', (data) => {
+            const overlay = document.getElementById(`section-${data.sectionId}`);
+            if (overlay) {
+                if (data.isProcessing) {
+                    overlay.classList.add('processing');
+                } else {
+                    overlay.classList.remove('processing');
+                }
+            }
+        });
+
+        socket.on('taskCompleted', (data) => {
+            updateStatus('All AI agents have completed their work!', 'completed');
+            updateGrid(data.grid);
+            
+            if (data.coordinatorPlan) {
+                displayCoordinatorPlan(data.coordinatorPlan);
+            }
+            
+            if (data.task && data.model) {
+                addToHistory(data.task, data.model, data.grid, data.timing, data.effort, data.coordinatorPlan);
+            }
+            
+            setTimeout(() => {
+                const overlays = document.querySelectorAll('.section-overlay');
+                overlays.forEach(overlay => overlay.classList.remove('processing'));
+            }, 1000);
+        });
+
+        socket.on('historyUpdated', (data) => {
+            if (data.history && Array.isArray(data.history)) {
+                generationHistory = data.history.map(item => ({
+                    ...item,
+                    timestamp: new Date(item.completedAt),
+                    preview: item.preview || (item.grid ? generatePreview(item.grid) : null) || null
+                }));
+                updateHistoryDisplay();
+                localStorage.setItem('generationHistory', JSON.stringify(generationHistory));
+            }
+        });
+
+        function addLogEntry(logData) {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            
+            const timestamp = new Date(logData.timestamp).toLocaleTimeString('en-US', {
+                hour12: false,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                fractionalSecondDigits: 3
+            });
+            
+            entry.innerHTML = `
+                <span class="log-timestamp">${timestamp}</span>
+                <span class="log-level ${logData.level}">${logData.level}</span>
+                <span class="log-message ${logData.level}">${escapeHtml(logData.message)}</span>
+            `;
+            
+            logsContent.appendChild(entry);
+            logsContent.scrollTop = logsContent.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function clearLogs() {
+            logsContent.innerHTML = '';
+        }
+
+        socket.on('serverLog', (logData) => {
+            addLogEntry(logData);
+        });
+
+        initializeGrid();
+        initializeModelChips();
+        initializeEffortChips();
+        loadHistoryFromStorage();
+        updateTime();
+        setInterval(updateTime, 1000);
+        
+        fetch('/api/grid')
+            .then(response => response.json())
+            .then(data => {
+                updateGrid(data.grid);
+                if (data.currentTask) {
+                    updateStatus(`Current task: "${data.currentTask}"`, 'idle');
+                }
+            });
+    </script>
+</body>
+</html>
